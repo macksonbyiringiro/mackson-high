@@ -7,6 +7,7 @@ interface MessageListProps {
   messages: Message[];
   isTyping: boolean;
   typingUser: User;
+  onToggleReaction: (messageId: string, emoji: string) => void;
 }
 
 const TypingIndicator: React.FC = () => (
@@ -18,7 +19,7 @@ const TypingIndicator: React.FC = () => (
 );
 
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, typingUser }) => {
+const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, typingUser, onToggleReaction }) => {
   const endOfMessagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, typingUse
     <div className="flex-1 p-4 overflow-y-auto">
       <div className="max-w-4xl mx-auto space-y-2">
         {messages.map(message => (
-          <MessageBubble key={message.id} message={message} />
+          <MessageBubble key={message.id} message={message} onToggleReaction={onToggleReaction} />
         ))}
         {isTyping && (
            <div className="flex items-end">

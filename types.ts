@@ -15,11 +15,16 @@ export interface User {
 }
 
 export interface Message {
-  id: string;
+  id:string;
   text: string;
   timestamp: number;
   senderId: string;
   status: MessageStatus;
+  image?: {
+    base64: string;
+    mimeType: string;
+  };
+  reactions?: { [emoji: string]: string[] };
 }
 
 export interface Chat {

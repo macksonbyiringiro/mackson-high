@@ -42,7 +42,7 @@ export const initialChats: Chat[] = [
     participants: [initialUsers[DEMO_USER_ID], initialUsers['user-1']],
     messages: [
       { id: 'msg-1-1', text: 'Hey Alex, got a minute to chat about the new project?', senderId: DEMO_USER_ID, timestamp: Date.now() - 1000 * 60 * 5, status: MessageStatus.READ },
-      { id: 'msg-1-2', text: 'Sure! I was just looking at the specs. It looks exciting!', senderId: 'user-1', timestamp: Date.now() - 1000 * 60 * 4, status: MessageStatus.READ },
+      { id: 'msg-1-2', text: 'Sure! I was just looking at the specs. It looks exciting!', senderId: 'user-1', timestamp: Date.now() - 1000 * 60 * 4, status: MessageStatus.READ, reactions: { '👍': [DEMO_USER_ID] } },
     ]
   },
   {

@@ -20,8 +20,19 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
 
   const otherUser = chat.participants.find(p => p.id !== currentUserId) as User;
 
-  const handleSendMessage = async (text: string) => {
-    if (!currentUserId) return;
+  const handleSendMessage = async (text: string, imageFile: File | null) => {
+    if (!currentUserId || (!text && !imageFile)) return;
+
+    const imageContent = imageFile ? await new Promise<{base64: string, mimeType: string}>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const base64String = (reader.result as string).split(',')[1];
+            resolve({ base64: base64String, mimeType: imageFile.type });
+        };
+        reader.onerror = error => reject(error);
+        reader.readAsDataURL(imageFile);
+    }) : undefined;
+
 
     const newUserMessage: Message = {
       id: `msg-${Date.now()}`,
@@ -29,6 +40,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
       timestamp: Date.now(),
       senderId: currentUserId,
       status: MessageStatus.SENT,
+      image: imageContent,
     };
 
     const aiResponseId = `msg-${Date.now() + 1}`;
@@ -48,6 +60,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
     try {
       await getGeminiResponseStream(
         text,
+        imageContent || null,
         otherUser.systemInstruction,
         (chunkText) => {
           setMessages(prev =>
@@ -82,11 +95,49 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
     }
   };
 
+  const handleToggleReaction = (messageId: string, emoji: string) => {
+    if (!currentUserId) return;
+
+    const newMessages = messages.map(msg => {
+      if (msg.id === messageId) {
+        const newMsg = { ...msg, reactions: { ...(msg.reactions || {}) } };
+        
+        let existingReactionEmoji: string | null = null;
+        for (const e in newMsg.reactions) {
+          if (newMsg.reactions[e].includes(currentUserId)) {
+            existingReactionEmoji = e;
+            break;
+          }
+        }
+        
+        if (existingReactionEmoji) {
+          newMsg.reactions[existingReactionEmoji] = newMsg.reactions[existingReactionEmoji].filter(id => id !== currentUserId);
+          if (newMsg.reactions[existingReactionEmoji].length === 0) {
+            delete newMsg.reactions[existingReactionEmoji];
+          }
+        }
+        
+        if (existingReactionEmoji !== emoji) {
+          if (!newMsg.reactions[emoji]) {
+            newMsg.reactions[emoji] = [];
+          }
+          newMsg.reactions[emoji].push(currentUserId);
+        }
+
+        return newMsg;
+      }
+      return msg;
+    });
+
+    setMessages(newMessages);
+    onUpdateChat({ ...chat, messages: newMessages });
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-repeat bg-center" style={{ backgroundImage: "url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png')" }}>
        <div className="flex-1 flex flex-col h-full bg-light-bg/90 dark:bg-dark-bg/95">
         <ChatHeader user={otherUser} isTyping={isTyping} />
-        <MessageList messages={messages} isTyping={isTyping} typingUser={otherUser} />
+        <MessageList messages={messages} isTyping={isTyping} typingUser={otherUser} onToggleReaction={handleToggleReaction} />
         <MessageInput onSendMessage={handleSendMessage} />
        </div>
     </div>
