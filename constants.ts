@@ -8,35 +8,51 @@ export const initialUsers: { [id: string]: User } = {
     id: DEMO_USER_ID,
     name: 'Demo User',
     avatarUrl: `https://picsum.photos/seed/me/200/200`,
-    systemInstruction: ''
+    systemInstruction: '',
+    blockedUserIds: [],
   },
   'user-1': {
     id: 'user-1',
     name: 'Alex',
     avatarUrl: `https://picsum.photos/seed/alex/200/200`,
-    systemInstruction: 'You are Alex, a friendly and knowledgeable colleague who loves talking about technology and startups. Keep your responses encouraging and insightful.'
+    systemInstruction: 'You are Alex, a friendly and knowledgeable colleague who loves talking about technology and startups. Keep your responses encouraging and insightful.',
+    blockedUserIds: [],
   },
   'user-2': {
     id: 'user-2',
     name: 'Sarah',
     avatarUrl: `https://picsum.photos/seed/sarah/200/200`,
-    systemInstruction: 'You are Sarah, a creative designer with a passion for art and travel. Your tone is artistic, and you often use metaphors related to painting or photography.'
+    systemInstruction: 'You are Sarah, a creative designer with a passion for art and travel. Your tone is artistic, and you often use metaphors related to painting or photography.',
+    blockedUserIds: [],
   },
   'user-3': {
     id: 'user-3',
     name: 'Mike',
     avatarUrl: `https://picsum.photos/seed/mike/200/200`,
-    systemInstruction: 'You are Mike, a fitness coach who is direct and motivational. You give practical advice and always end with a word of encouragement. You use emojis like 💪 and 🔥.'
+    systemInstruction: 'You are Mike, a fitness coach who is direct and motivational. You give practical advice and always end with a word of encouragement. You use emojis like 💪 and 🔥.',
+    blockedUserIds: [],
   },
   'user-4': {
     id: 'user-4',
     name: 'Emily',
     avatarUrl: `https://picsum.photos/seed/emily/200/200`,
-    systemInstruction: 'You are Emily, a witty and humorous friend who loves telling jokes and funny stories. Your responses should be light-hearted and aim to make the user laugh.'
+    systemInstruction: 'You are Emily, a witty and humorous friend who loves telling jokes and funny stories. Your responses should be light-hearted and aim to make the user laugh.',
+    blockedUserIds: [],
   }
 };
 
 export const initialChats: Chat[] = [
+   {
+    id: 'group-1',
+    name: 'Tech Enthusiasts',
+    isGroup: true,
+    iconUrl: `https://picsum.photos/seed/group-tech/200/200`,
+    participants: [initialUsers[DEMO_USER_ID], initialUsers['user-1'], initialUsers['user-2']],
+    messages: [
+        { id: 'g-msg-1', text: 'Welcome to the tech group! What are we building today?', senderId: 'user-1', timestamp: Date.now() - 1000 * 60 * 10, status: MessageStatus.READ },
+        { id: 'g-msg-2', text: 'I was thinking we could brainstorm some ideas for a new design tool. @Alex what do you think about a collaborative whiteboard?', senderId: DEMO_USER_ID, timestamp: Date.now() - 1000 * 60 * 5, status: MessageStatus.READ },
+    ]
+  },
   {
     id: 'chat-1',
     participants: [initialUsers[DEMO_USER_ID], initialUsers['user-1']],

@@ -1,10 +1,12 @@
 
-import React, { useState, FormEvent, useEffect } from 'react';
+import React, { useState, FormEvent } from 'react';
 import { User } from '../types';
 import PhoneIcon from './icons/PhoneIcon';
 import UserIcon from './icons/UserIcon';
 import PencilIcon from './icons/PencilIcon';
 import Spinner from './Spinner';
+import LockIcon from './icons/LockIcon';
+import ArrowLeftIcon from './icons/ArrowLeftIcon';
 
 interface AuthFlowProps {
   onRegister: (profile: { name: string; about: string }) => void;
@@ -22,6 +24,8 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onRegister, onLogin, users }) => {
   const [about, setAbout] = useState('Hey there! I am using React Messenger.');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showDemoLogin, setShowDemoLogin] = useState(false);
+  const [password, setPassword] = useState('');
 
   const handlePhoneSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -64,27 +68,70 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onRegister, onLogin, users }) => {
         onRegister({ name, about });
     }, 1000); // Simulate registration
   };
+
+  const handleDemoLogin = (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+    setTimeout(() => {
+      setIsLoading(false);
+      if (password === 'password123') {
+        onLogin('me');
+      } else {
+        setError('Incorrect password. Hint: try "password123"');
+      }
+    }, 500);
+  };
   
   const renderStep = () => {
     switch (step) {
       case 'welcome':
         return (
             <div className="text-center">
-                <h1 className="text-3xl font-light text-light-text-primary dark:text-dark-text-primary mb-2">Welcome to React Messenger</h1>
-                <p className="text-light-text-secondary dark:text-dark-text-secondary mb-8">A Gemini-powered chat demo.</p>
-                <button 
-                  onClick={() => setStep('phone')} 
-                  className="w-full bg-teal-green hover:bg-teal-green-dark text-white font-bold py-3 px-4 rounded-lg transition-colors"
-                >
-                  Register New Account
-                </button>
-                <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary my-4">OR</p>
-                <button 
-                  onClick={() => onLogin('me')} 
-                  className="w-full bg-dark-bg-header hover:bg-dark-hover text-white font-bold py-3 px-4 rounded-lg transition-colors"
-                >
-                  Login as Demo User
-                </button>
+              {showDemoLogin ? (
+                <>
+                  <div className="flex items-center mb-6 text-left">
+                    <button onClick={() => { setShowDemoLogin(false); setError(''); setPassword(''); }} className="p-2 -ml-2 mr-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Go back">
+                        <ArrowLeftIcon />
+                    </button>
+                      <h2 className="text-2xl font-semibold">Login as Demo User</h2>
+                  </div>
+                  <form onSubmit={handleDemoLogin}>
+                      <div className="relative mb-4">
+                          <LockIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-light-icon dark:text-dark-icon" />
+                          <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Password"
+                          className="w-full h-14 pl-12 pr-4 rounded-lg bg-light-bg-panel dark:bg-dark-bg-header focus:outline-none focus:ring-2 focus:ring-teal-green dark:focus:ring-teal-green-dark"
+                          autoFocus
+                          />
+                      </div>
+                      <button type="submit" disabled={isLoading} className="w-full h-12 flex items-center justify-center bg-teal-green hover:bg-teal-green-dark text-white font-bold rounded-lg transition-colors disabled:bg-gray-400">
+                          {isLoading ? <Spinner /> : 'Login'}
+                      </button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-3xl font-light text-light-text-primary dark:text-dark-text-primary mb-2">Welcome to React Messenger</h1>
+                  <p className="text-light-text-secondary dark:text-dark-text-secondary mb-8">A Gemini-powered chat demo.</p>
+                  <button 
+                    onClick={() => setStep('phone')} 
+                    className="w-full bg-teal-green hover:bg-teal-green-dark text-white font-bold py-3 px-4 rounded-lg transition-colors"
+                  >
+                    Register New Account
+                  </button>
+                  <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary my-4">OR</p>
+                  <button 
+                    onClick={() => setShowDemoLogin(true)} 
+                    className="w-full bg-dark-bg-header hover:bg-dark-hover text-white font-bold py-3 px-4 rounded-lg transition-colors"
+                  >
+                    Login as Demo User
+                  </button>
+                </>
+              )}
             </div>
         );
       case 'phone':

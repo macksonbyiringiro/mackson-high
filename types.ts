@@ -12,6 +12,7 @@ export interface User {
   name: string;
   avatarUrl: string;
   systemInstruction: string;
+  blockedUserIds?: string[];
 }
 
 export interface Message {
@@ -36,4 +37,14 @@ export interface Chat {
   id: string;
   participants: User[];
   messages: Message[];
+  name?: string; // For group chats
+  iconUrl?: string; // For group chats
+  isGroup?: boolean; // To identify group chats
+}
+
+export interface Report {
+  reporterId: string;
+  reportedId: string;
+  reason: string;
+  timestamp: number;
 }

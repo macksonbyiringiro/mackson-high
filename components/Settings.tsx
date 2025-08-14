@@ -22,14 +22,17 @@ import CheckboxUncheckedIcon from './icons/CheckboxUncheckedIcon';
 import InfoIcon from './icons/InfoIcon';
 import BackupIcon from './icons/BackupIcon';
 import Spinner from './Spinner';
+import UserXIcon from './icons/UserXIcon';
 
-type View = 'main' | 'profile' | 'privacy' | 'theme' | 'chats' | 'notifications' | 'storage' | 'help' | 'storage-mobile' | 'storage-wifi' | 'privacy-last-seen' | 'privacy-profile-photo' | 'privacy-about' | 'help-center' | 'contact-us' | 'privacy-policy' | 'app-info' | 'chat-backup';
+type View = 'main' | 'profile' | 'privacy' | 'theme' | 'chats' | 'notifications' | 'storage' | 'help' | 'storage-mobile' | 'storage-wifi' | 'privacy-last-seen' | 'privacy-profile-photo' | 'privacy-about' | 'help-center' | 'contact-us' | 'privacy-policy' | 'app-info' | 'chat-backup' | 'blocked';
 type PrivacyAudience = 'everyone' | 'my-contacts' | 'nobody';
 type MediaAutoDownload = { photos: boolean; audio: boolean; videos: boolean; documents: boolean; };
 
 interface SettingsProps {
   onClose: () => void;
   chats: Chat[];
+  users: { [id: string]: User };
+  onUnblockUser: (userId: string) => void;
 }
 
 const SettingsHeader: React.FC<{ title: string; onBack: () => void; }> = ({ title, onBack }) => (
@@ -108,7 +111,7 @@ const MediaAutoDownloadSelector: React.FC<{ title: string; onBack: () => void; v
 );
 
 
-const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
+const Settings: React.FC<SettingsProps> = ({ onClose, chats, users, onUnblockUser }) => {
   const [activeView, setActiveView] = useState<View>('main');
   const [animationClass, setAnimationClass] = useState('animate-slide-in-left');
   const [isBackingUp, setIsBackingUp] = useState(false);
@@ -225,6 +228,8 @@ const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
                 <ToggleSwitch checked={settings.privacy.readReceipts} onChange={val => setSettings(s => ({ ...s, privacy: {...s.privacy, readReceipts: val} }))} />
              </SettingsListItem>
              <InfoText>If you turn off read receipts, you won't be able to see read receipts from other people. Read receipts are always sent for group chats.</InfoText>
+             <div className="border-t border-light-border dark:border-dark-border my-2"></div>
+             <SettingsListItem icon={<UserXIcon className="w-6 h-6" />} title="Blocked contacts" subtitle={`${currentUser.blockedUserIds?.length || 0}`} onClick={() => navigateTo('blocked')} />
              <SectionHeader title="Security" />
              <InfoText>Your messages are secured with Gemini API's standard security practices. This is a demo app and does not feature end-to-end encryption.</InfoText>
           </>
@@ -235,7 +240,33 @@ const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
           return <PrivacyAudienceSelector title="Profile photo" onBack={() => navigateTo('privacy')} value={settings.privacy.profilePhoto} onChange={val => setSettings(s => ({...s, privacy: {...s.privacy, profilePhoto: val}}))} />
       case 'privacy-about':
           return <PrivacyAudienceSelector title="About" onBack={() => navigateTo('privacy')} value={settings.privacy.about} onChange={val => setSettings(s => ({...s, privacy: {...s.privacy, about: val}}))} />
-
+      case 'blocked':
+        return (
+            <>
+                <SettingsHeader title="Blocked contacts" onBack={() => navigateTo('privacy')} />
+                <InfoText>Blocked contacts will not be able to call you or send you messages. They will not see your profile info.</InfoText>
+                <div className="border-t border-light-border dark:border-dark-border my-2"></div>
+                {currentUser.blockedUserIds && currentUser.blockedUserIds.length > 0 ? (
+                    currentUser.blockedUserIds.map(blockedId => {
+                        const blockedUser = users[blockedId];
+                        if (!blockedUser) return null;
+                        return (
+                            <div key={blockedId} className="flex items-center p-4 hover:bg-light-hover dark:hover:bg-dark-hover transition-colors">
+                                <img src={blockedUser.avatarUrl} alt={blockedUser.name} className="w-12 h-12 rounded-full mr-4 object-cover" />
+                                <div className="flex-1">
+                                    <h3 className="text-base text-light-text-primary dark:text-dark-text-primary">{blockedUser.name}</h3>
+                                </div>
+                                <button onClick={() => { if(window.confirm(`Unblock ${blockedUser.name}?`)) onUnblockUser(blockedId) }} className="text-sm font-semibold text-light-icon dark:text-dark-icon hover:text-light-text-primary dark:hover:text-dark-text-primary px-3 py-1 border border-light-border dark:border-dark-border rounded-md">
+                                    Unblock
+                                </button>
+                            </div>
+                        )
+                    })
+                ) : (
+                    <p className="p-8 text-center text-light-text-secondary dark:text-dark-text-secondary">You haven't blocked any contacts.</p>
+                )}
+            </>
+        );
       case 'chats':
          return (
           <>
@@ -393,34 +424,37 @@ const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-24 h-24 mx-auto mb-6 text-teal-green" fill="currentColor">
                     <path d="M20.5 3.5c-2.4 0-4.6.9-6.3 2.6-1.7-1.7-3.9-2.6-6.3-2.6-4.9 0-8.9 4-8.9 8.9 0 5.4 9.3 11.1 14.2 11.1s10.2-5.7 10.2-11.1c0-4.9-4-8.9-8.9-8.9zm-1.1 16.3c-2.4 0-4.4-1.6-5.1-3.7h-1.2c-.7 2.1-2.7 3.7-5.1 3.7-3.1 0-5.6-2.5-5.6-5.6s2.5-5.6 5.6-5.6c1.9 0 3.6 1 4.6 2.5.4.6.9 1.2 1.5 1.7.6-.5 1.1-1.1 1.5-1.7 1-1.5 2.7-2.5 4.6-2.5 3.1 0 5.6 2.5 5.6 5.6s-2.5 5.6-5.6 5.6z" />
                 </svg>
-                <h2 className="text-2xl font-bold">React Messenger</h2>
-                <p className="text-lg text-light-text-secondary dark:text-dark-text-secondary">Version 2.0.0 (Demo)</p>
-                <p className="mt-4 text-sm">Powered by React, Tailwind CSS, and the Google Gemini API.</p>
-                <p className="text-sm mt-1">&copy; 2024. A portfolio project.</p>
+                <h2 className="text-2xl font-semibold mb-2 text-light-text-primary dark:text-dark-text-primary">React Messenger</h2>
+                <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">Version 1.0.0 (Demo)</p>
+                <p className="text-xs mt-4 text-light-text-secondary dark:text-dark-text-secondary">Powered by Google Gemini</p>
             </div>
           </>
         );
-      default: // main view
+      default: // 'main'
         return (
-          <>
-            <SettingsHeader title="Settings" onBack={handleClose} />
-            <div onClick={() => navigateTo('profile')} className="flex items-center p-4 cursor-pointer hover:bg-light-hover dark:hover:bg-dark-hover transition-colors border-b border-light-border dark:border-dark-border">
-                <img src={currentUser.avatarUrl} alt="Profile" className="w-16 h-16 rounded-full mr-4" />
-                <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-light-text-primary dark:text-dark-text-primary">{currentUser.name}</h3>
-                    <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">{currentUser.systemInstruction || 'Hey there! I am using React Messenger.'}</p>
+            <>
+                <header className="flex items-center p-4 h-[60px] bg-light-bg-header dark:bg-dark-bg-header text-light-text-primary dark:text-dark-text-primary sticky top-0 z-10 shadow-sm">
+                    <button onClick={handleClose} className="p-2 -ml-2 mr-4 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Close settings">
+                      <ArrowLeftIcon className="w-6 h-6" />
+                    </button>
+                    <h2 className="text-xl font-semibold">Settings</h2>
+                </header>
+                <div className="p-4 flex items-center cursor-pointer hover:bg-light-hover dark:hover:bg-dark-hover" onClick={() => navigateTo('profile')}>
+                    <img src={currentUser.avatarUrl} alt={currentUser.name} className="w-16 h-16 rounded-full mr-4" />
+                    <div>
+                        <h3 className="text-lg font-semibold">{currentUser.name}</h3>
+                        <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">{currentUser.systemInstruction || 'Hey there!'}</p>
+                    </div>
                 </div>
-            </div>
-            <SettingsListItem icon={<KeyIcon className="w-6 h-6" />} title="Privacy" subtitle="Control who sees your info" onClick={() => navigateTo('privacy')} />
-            <SettingsListItem icon={<ChatBubbleIcon className="w-6 h-6" />} title="Chats" subtitle="Theme, wallpapers, chat history" onClick={() => navigateTo('chats')} />
-            <SettingsListItem icon={<BellIcon className="w-6 h-6" />} title="Notifications" subtitle="Message tones, vibration" onClick={() => navigateTo('notifications')} />
-            <SettingsListItem icon={<DataUsageIcon className="w-6 h-6" />} title="Storage and data" subtitle="Network usage, auto-download" onClick={() => navigateTo('storage')} />
-            <SettingsListItem icon={<HelpIcon className="w-6 h-6" />} title="Help" subtitle="Help center, contact us, privacy policy" onClick={() => navigateTo('help')} />
-            <SettingsListItem icon={<LogoutIcon className="w-6 h-6 text-red-500" />} title="Logout" onClick={() => window.location.reload()} />
-            <div className="text-center p-4 text-sm text-light-text-secondary dark:text-dark-text-secondary">
-                <p>React Messenger Demo v2.0</p>
-            </div>
-          </>
+                <div className="border-t border-light-border dark:border-dark-border my-2"></div>
+                <SettingsListItem icon={<KeyIcon className="w-6 h-6" />} title="Account" subtitle="Privacy, security" onClick={() => navigateTo('privacy')} />
+                <SettingsListItem icon={<ChatBubbleIcon className="w-6 h-6" />} title="Chats" subtitle="Theme, wallpapers, chat history" onClick={() => navigateTo('chats')} />
+                <SettingsListItem icon={<BellIcon className="w-6 h-6" />} title="Notifications" subtitle="Message tones" onClick={() => navigateTo('notifications')} />
+                <SettingsListItem icon={<DataUsageIcon className="w-6 h-6" />} title="Storage and data" subtitle="Network usage, auto-download" onClick={() => navigateTo('storage')} />
+                <SettingsListItem icon={<HelpIcon className="w-6 h-6" />} title="Help" subtitle="Help center, contact us, privacy policy" onClick={() => navigateTo('help')} />
+                <div className="border-t border-light-border dark:border-dark-border my-2"></div>
+                <SettingsListItem icon={<LogoutIcon className="w-6 h-6" />} title="Logout" onClick={() => window.location.reload()} />
+            </>
         );
     }
   };
@@ -429,9 +463,9 @@ const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
     <div
       className={`absolute inset-0 bg-light-bg dark:bg-dark-bg flex flex-col w-full h-full z-20 ${animationClass}`}
     >
-        <div className="flex-1 overflow-y-auto">
-         {renderView()}
-        </div>
+      <div className="flex-1 overflow-y-auto">
+        {renderView()}
+      </div>
     </div>
   );
 };

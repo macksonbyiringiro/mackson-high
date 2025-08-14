@@ -10,11 +10,27 @@ import AudioPlayer from './AudioPlayer';
 
 interface MessageBubbleProps {
   message: Message;
-  otherUser: User;
+  sender?: User;
+  isGroup: boolean;
   onToggleReaction: (messageId: string, emoji: string) => void;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({ message, otherUser, onToggleReaction }) => {
+const USER_COLORS = [
+    'text-red-500', 'text-green-500', 'text-blue-500', 
+    'text-purple-500', 'text-yellow-500', 'text-pink-500', 'text-indigo-500'
+];
+
+const getUserColor = (userId: string) => {
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) {
+    hash = userId.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const index = Math.abs(hash % USER_COLORS.length);
+  return USER_COLORS[index];
+};
+
+
+const MessageBubble: React.FC<MessageBubbleProps> = ({ message, sender, isGroup, onToggleReaction }) => {
   const authContext = useContext(AuthContext);
   const isSentByUser = message.senderId === authContext?.currentUserId;
   const currentUser = authContext?.currentUser;
@@ -53,7 +69,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, otherUser, onTog
   };
 
   const hasReactions = message.reactions && Object.values(message.reactions).some(arr => arr.length > 0);
-  const senderAvatarUrl = isSentByUser ? currentUser?.avatarUrl : otherUser.avatarUrl;
+  const senderAvatarUrl = sender?.avatarUrl;
 
   return (
     <div
@@ -83,6 +99,12 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, otherUser, onTog
                 : 'bg-light-message-in dark:bg-dark-message-in'
             } ${message.audio ? 'w-72' : ''}`}
           >
+             {isGroup && !isSentByUser && sender && (
+                <p className={`px-1.5 pt-1 text-sm font-bold ${getUserColor(sender.id)}`}>
+                  {sender.name}
+                </p>
+            )}
+
             {message.image && (
               <img
                 src={`data:${message.image.mimeType};base64,${message.image.base64}`}
