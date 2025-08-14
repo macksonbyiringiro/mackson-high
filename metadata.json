@@ -1,0 +1,5 @@
+{
+  "name": "React Messenger",
+  "description": "A WhatsApp-like real-time messaging application built with React and Tailwind CSS, powered by the Gemini API for intelligent chat responses. It features a modern UI with light and dark themes, typing indicators, and a responsive layout.",
+  "requestFramePermissions": []
+}
