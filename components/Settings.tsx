@@ -1,7 +1,8 @@
+
 import React, { useState, useCallback, useContext } from 'react';
-import { users, CURRENT_USER_ID } from '../constants';
 import { SettingsContext } from '../contexts/SettingsContext';
-import { Theme } from '../types';
+import { AuthContext } from '../contexts/AuthContext';
+import { Theme, User, Chat } from '../types';
 import ArrowLeftIcon from './icons/ArrowLeftIcon';
 import UserIcon from './icons/UserIcon';
 import PencilIcon from './icons/PencilIcon';
@@ -18,13 +19,17 @@ import RadioButtonCheckedIcon from './icons/RadioButtonCheckedIcon';
 import RadioButtonUncheckedIcon from './icons/RadioButtonUncheckedIcon';
 import CheckboxCheckedIcon from './icons/CheckboxCheckedIcon';
 import CheckboxUncheckedIcon from './icons/CheckboxUncheckedIcon';
+import InfoIcon from './icons/InfoIcon';
+import BackupIcon from './icons/BackupIcon';
+import Spinner from './Spinner';
 
-type View = 'main' | 'profile' | 'privacy' | 'theme' | 'chats' | 'notifications' | 'storage' | 'help' | 'storage-mobile' | 'storage-wifi' | 'privacy-last-seen' | 'privacy-profile-photo' | 'privacy-about';
+type View = 'main' | 'profile' | 'privacy' | 'theme' | 'chats' | 'notifications' | 'storage' | 'help' | 'storage-mobile' | 'storage-wifi' | 'privacy-last-seen' | 'privacy-profile-photo' | 'privacy-about' | 'help-center' | 'contact-us' | 'privacy-policy' | 'app-info' | 'chat-backup';
 type PrivacyAudience = 'everyone' | 'my-contacts' | 'nobody';
 type MediaAutoDownload = { photos: boolean; audio: boolean; videos: boolean; documents: boolean; };
 
 interface SettingsProps {
   onClose: () => void;
+  chats: Chat[];
 }
 
 const SettingsHeader: React.FC<{ title: string; onBack: () => void; }> = ({ title, onBack }) => (
@@ -55,8 +60,8 @@ const InfoText: React.FC<{ children: React.ReactNode; }> = ({ children }) => (
     <p className="px-4 text-sm text-light-text-secondary dark:text-dark-text-secondary mt-2">{children}</p>
 );
 
-const ToggleSwitch: React.FC<{ checked: boolean; onChange: (checked: boolean) => void; }> = ({ checked, onChange }) => (
-    <button onClick={() => onChange(!checked)} className={`relative inline-flex items-center h-6 rounded-full w-11 transition-colors ${checked ? 'bg-teal-green' : 'bg-gray-300 dark:bg-gray-600'}`}>
+const ToggleSwitch: React.FC<{ checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; }> = ({ checked, onChange, disabled }) => (
+    <button onClick={() => !disabled && onChange(!checked)} className={`relative inline-flex items-center h-6 rounded-full w-11 transition-colors ${checked ? 'bg-teal-green' : 'bg-gray-300 dark:bg-gray-600'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>
         <span className={`inline-block w-4 h-4 transform bg-white rounded-full transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
     </button>
 );
@@ -103,14 +108,20 @@ const MediaAutoDownloadSelector: React.FC<{ title: string; onBack: () => void; v
 );
 
 
-const Settings: React.FC<SettingsProps> = ({ onClose }) => {
+const Settings: React.FC<SettingsProps> = ({ onClose, chats }) => {
   const [activeView, setActiveView] = useState<View>('main');
   const [animationClass, setAnimationClass] = useState('animate-slide-in-left');
-  const currentUser = users[CURRENT_USER_ID];
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
+  const [includeVideos, setIncludeVideos] = useState(false);
+  
   const settingsContext = useContext(SettingsContext);
-
-  if (!settingsContext) throw new Error("SettingsContext not found");
+  const authContext = useContext(AuthContext);
+  
+  if (!settingsContext || !authContext) throw new Error("Context not found");
+  
   const { settings, setSettings } = settingsContext;
+  const { currentUser } = authContext;
 
   const handleClose = useCallback(() => {
     setAnimationClass('animate-slide-out-left');
@@ -125,6 +136,45 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
       if (enabled.length === 4) return 'All media';
       return enabled.map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ');
   }
+
+  const handleBackup = useCallback(() => {
+    if (!currentUser) return;
+
+    setIsBackingUp(true);
+    setTimeout(() => {
+        try {
+            const backupData = {
+                backupDate: new Date().toISOString(),
+                user: {
+                    id: currentUser.id,
+                    name: currentUser.name,
+                    about: currentUser.systemInstruction,
+                },
+                settings,
+                chats,
+            };
+            const dataStr = JSON.stringify(backupData, null, 2);
+            const blob = new Blob([dataStr], {type: "application/json"});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            link.download = `react-messenger-backup-${timestamp}.json`;
+            link.href = url;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            setLastBackupTime(new Date().toLocaleString());
+        } catch (error) {
+            console.error("Backup failed:", error);
+            alert("Backup failed. Please try again.");
+        } finally {
+            setIsBackingUp(false);
+        }
+    }, 2000); // Simulate network/processing delay
+  }, [currentUser, settings, chats]);
+
+  if (!currentUser) return null;
 
   const renderView = () => {
     switch (activeView) {
@@ -144,7 +194,7 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
                  <div className="mb-6">
                     <label className="text-sm text-teal-green-dark dark:text-teal-green">Name</label>
                     <div className="flex items-center justify-between mt-1">
-                        <p className="text-light-text-primary dark:text-dark-text-primary">You</p>
+                        <p className="text-light-text-primary dark:text-dark-text-primary">{currentUser.name}</p>
                         <button className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Edit name" onClick={() => alert('Feature coming soon!')}>
                             <PencilIcon className="w-5 h-5"/>
                         </button>
@@ -153,15 +203,11 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
                  <div className="mb-6">
                     <label className="text-sm text-teal-green-dark dark:text-teal-green">About</label>
                      <div className="flex items-center justify-between mt-1">
-                        <p className="text-light-text-secondary dark:text-dark-text-secondary">Hey there! I am using React Messenger.</p>
+                        <p className="text-light-text-secondary dark:text-dark-text-secondary">{currentUser.systemInstruction || 'Hey there! I am using React Messenger.'}</p>
                          <button className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Edit about status" onClick={() => alert('Feature coming soon!')}>
                             <PencilIcon className="w-5 h-5"/>
                         </button>
                     </div>
-                 </div>
-                 <div>
-                    <label className="text-sm text-teal-green-dark dark:text-teal-green">Phone</label>
-                    <p className="text-light-text-primary dark:text-dark-text-primary mt-1">+1 234 567 8900</p>
                  </div>
             </div>
           </>
@@ -199,7 +245,7 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
             <SettingsListItem icon={<WallpaperIcon className="w-6 h-6" />} title="Wallpaper" onClick={() => alert('Feature coming soon!')} />
             
             <SectionHeader title="Chat settings" />
-            <SettingsListItem icon={<ChatBubbleIcon className="w-6 h-6" />} title="Chat backup" onClick={() => alert('Feature coming soon!')} />
+            <SettingsListItem icon={<BackupIcon className="w-6 h-6" />} title="Chat backup" onClick={() => navigateTo('chat-backup')} />
           </>
         );
     case 'theme':
@@ -210,6 +256,41 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
                 <RadioButton label="Dark" checked={settings.theme === 'dark'} onChange={() => setSettings(s => ({...s, theme: 'dark'}))} />
                 <RadioButton label="System default" checked={settings.theme === 'system'} onChange={() => setSettings(s => ({...s, theme: 'system'}))} />
             </>
+        );
+    case 'chat-backup':
+        return (
+          <>
+            <SettingsHeader title="Chat Backup" onBack={() => navigateTo('chats')} />
+            <div className="p-4 border-b border-light-border dark:border-dark-border">
+                <p className="font-semibold text-light-text-primary dark:text-dark-text-primary">Last Backup</p>
+                <p className="mt-2 text-light-text-primary dark:text-dark-text-primary">{lastBackupTime ? `Last backup: ${lastBackupTime}` : 'Your chats are not currently backed up.'}</p>
+                <p className="text-sm mt-1 text-light-text-secondary dark:text-dark-text-secondary">{lastBackupTime ? 'Your local device' : 'Tap BACK UP to create a local backup.'}</p>
+
+                <button 
+                  onClick={handleBackup} 
+                  disabled={isBackingUp}
+                  className="w-full mt-4 bg-teal-green hover:bg-teal-green-dark text-white font-bold py-3 px-4 rounded-lg transition-colors flex items-center justify-center disabled:bg-gray-500 disabled:cursor-not-allowed"
+                >
+                  {isBackingUp ? <><Spinner className="mr-2" /> Backing up...</> : 'BACK UP'}
+                </button>
+            </div>
+            <div className="px-4">
+                <SectionHeader title="Backup Settings" />
+                <SettingsListItem title="End-to-end encrypted backup">
+                    <ToggleSwitch checked={false} onChange={() => {}} disabled={true} />
+                </SettingsListItem>
+                <InfoText>End-to-end encrypted backups are not available in this demo application.</InfoText>
+
+                <SettingsListItem title="Backup to Google Drive" subtitle="Not connected" onClick={() => alert("Feature not available in demo.")} />
+
+                <SettingsListItem title="Backup frequency" subtitle="Off" />
+
+                <SettingsListItem title="Include videos">
+                    <ToggleSwitch checked={includeVideos} onChange={setIncludeVideos} />
+                </SettingsListItem>
+                <InfoText>Note: Including videos will significantly increase the backup file size. Videos are not actually included in this demo backup.</InfoText>
+            </div>
+          </>
         );
     case 'notifications':
          return (
@@ -241,9 +322,82 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
         return (
           <>
             <SettingsHeader title="Help" onBack={() => navigateTo('main')} />
-            <SettingsListItem icon={<HelpIcon className="w-6 h-6" />} title="FAQ" onClick={() => alert('Feature coming soon!')} />
-            <SettingsListItem icon={<UserIcon className="w-6 h-6" />} title="Contact support" onClick={() => alert('Feature coming soon!')} />
-            <SettingsListItem icon={<LockIcon className="w-6 h-6" />} title="Privacy Policy" onClick={() => alert('Feature coming soon!')} />
+            <SettingsListItem icon={<HelpIcon className="w-6 h-6" />} title="Help Center" onClick={() => navigateTo('help-center')} />
+            <SettingsListItem icon={<UserIcon className="w-6 h-6" />} title="Contact us" onClick={() => navigateTo('contact-us')} />
+            <SettingsListItem icon={<LockIcon className="w-6 h-6" />} title="Privacy Policy" onClick={() => navigateTo('privacy-policy')} />
+            <SettingsListItem icon={<InfoIcon className="w-6 h-6" />} title="App info" onClick={() => navigateTo('app-info')} />
+          </>
+        );
+    case 'help-center':
+        return (
+          <>
+            <SettingsHeader title="Help Center" onBack={() => navigateTo('help')} />
+            <div className="p-4 space-y-4">
+              <div>
+                <h3 className="font-semibold mb-2">How does the AI work?</h3>
+                <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">Each contact is an AI persona powered by Google's Gemini API. They have unique personalities defined by a system instruction. Your conversations are with this AI.</p>
+              </div>
+              <div>
+                <h3 className="font-semibold mb-2">Is my data saved?</h3>
+                <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">This is a demo application. Your chats and user profile are only stored in your browser session and will be lost when you close the tab. No data is sent to a server, other than your messages to the Gemini API for generating responses.</p>
+              </div>
+               <div>
+                <h3 className="font-semibold mb-2">Can I chat with real people?</h3>
+                <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">Not in this demo. All "contacts" are AI assistants designed to showcase the capabilities of the Gemini API in a chat application context.</p>
+              </div>
+            </div>
+          </>
+        );
+      case 'contact-us':
+        return (
+          <>
+            <SettingsHeader title="Contact us" onBack={() => navigateTo('help')} />
+            <div className="p-4 space-y-4 text-light-text-primary dark:text-dark-text-primary">
+                <p className="text-light-text-secondary dark:text-dark-text-secondary">For questions or feedback about this demo application, please reach out to the developer.</p>
+                <p>This is a portfolio project and not a real messaging service. Support is not available.</p>
+            </div>
+          </>
+        );
+      case 'privacy-policy':
+        return (
+          <>
+            <SettingsHeader title="Privacy Policy" onBack={() => navigateTo('help')} />
+            <div className="p-6 prose prose-sm dark:prose-invert max-w-none text-light-text-primary dark:text-dark-text-primary">
+              <style>{`.prose { color: inherit; } .prose h3 { color: inherit; } .prose ul > li::before { background-color: #8696a0; }`}</style>
+              <p className="text-light-text-secondary dark:text-dark-text-secondary">Last updated: July 24, 2024</p>
+              <p>This Privacy Policy describes Our policies and procedures on the collection, use and disclosure of Your information when You use the Service and tells You about Your privacy rights and how the law protects You.</p>
+              
+              <h3 className="font-semibold mt-4 mb-2">Information We Collect</h3>
+              <p>This is a demonstration application. We do not collect or store any personal information, except for what is necessary for the application to function during your session. This includes:</p>
+              <ul>
+                <li>Your created user profile (name, about text), which is stored only in your browser.</li>
+                <li>Your chat messages, which are sent to the Google Gemini API to generate responses. These are subject to Google's Privacy Policy.</li>
+              </ul>
+              
+              <h3 className="font-semibold mt-4 mb-2">How We Use Your Information</h3>
+              <p>The information sent to the Gemini API is used solely to provide the AI-powered chat functionality of this demo application. We do not use it for any other purpose.</p>
+              
+              <h3 className="font-semibold mt-4 mb-2">Data Storage</h3>
+              <p>All application data, including your profile and chat history, is stored locally in your web browser's state and is deleted when you close the application tab.</p>
+
+              <h3 className="font-semibold mt-4 mb-2">Changes to this Privacy Policy</h3>
+              <p>We may update Our Privacy Policy from time to time. We will notify You of any changes by posting the new Privacy Policy on this page.</p>
+            </div>
+          </>
+        );
+      case 'app-info':
+        return (
+          <>
+            <SettingsHeader title="App info" onBack={() => navigateTo('help')} />
+            <div className="p-6 text-center">
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-24 h-24 mx-auto mb-6 text-teal-green" fill="currentColor">
+                    <path d="M20.5 3.5c-2.4 0-4.6.9-6.3 2.6-1.7-1.7-3.9-2.6-6.3-2.6-4.9 0-8.9 4-8.9 8.9 0 5.4 9.3 11.1 14.2 11.1s10.2-5.7 10.2-11.1c0-4.9-4-8.9-8.9-8.9zm-1.1 16.3c-2.4 0-4.4-1.6-5.1-3.7h-1.2c-.7 2.1-2.7 3.7-5.1 3.7-3.1 0-5.6-2.5-5.6-5.6s2.5-5.6 5.6-5.6c1.9 0 3.6 1 4.6 2.5.4.6.9 1.2 1.5 1.7.6-.5 1.1-1.1 1.5-1.7 1-1.5 2.7-2.5 4.6-2.5 3.1 0 5.6 2.5 5.6 5.6s-2.5 5.6-5.6 5.6z" />
+                </svg>
+                <h2 className="text-2xl font-bold">React Messenger</h2>
+                <p className="text-lg text-light-text-secondary dark:text-dark-text-secondary">Version 2.0.0 (Demo)</p>
+                <p className="mt-4 text-sm">Powered by React, Tailwind CSS, and the Google Gemini API.</p>
+                <p className="text-sm mt-1">&copy; 2024. A portfolio project.</p>
+            </div>
           </>
         );
       default: // main view
@@ -254,7 +408,7 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
                 <img src={currentUser.avatarUrl} alt="Profile" className="w-16 h-16 rounded-full mr-4" />
                 <div className="flex-1">
                     <h3 className="text-lg font-semibold text-light-text-primary dark:text-dark-text-primary">{currentUser.name}</h3>
-                    <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">Hey there! I am using React Messenger.</p>
+                    <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">{currentUser.systemInstruction || 'Hey there! I am using React Messenger.'}</p>
                 </div>
             </div>
             <SettingsListItem icon={<KeyIcon className="w-6 h-6" />} title="Privacy" subtitle="Control who sees your info" onClick={() => navigateTo('privacy')} />
@@ -262,7 +416,7 @@ const Settings: React.FC<SettingsProps> = ({ onClose }) => {
             <SettingsListItem icon={<BellIcon className="w-6 h-6" />} title="Notifications" subtitle="Message tones, vibration" onClick={() => navigateTo('notifications')} />
             <SettingsListItem icon={<DataUsageIcon className="w-6 h-6" />} title="Storage and data" subtitle="Network usage, auto-download" onClick={() => navigateTo('storage')} />
             <SettingsListItem icon={<HelpIcon className="w-6 h-6" />} title="Help" subtitle="Help center, contact us, privacy policy" onClick={() => navigateTo('help')} />
-            <SettingsListItem icon={<LogoutIcon className="w-6 h-6 text-red-500" />} title="Logout" onClick={() => alert('Logged out!')} />
+            <SettingsListItem icon={<LogoutIcon className="w-6 h-6 text-red-500" />} title="Logout" onClick={() => window.location.reload()} />
             <div className="text-center p-4 text-sm text-light-text-secondary dark:text-dark-text-secondary">
                 <p>React Messenger Demo v2.0</p>
             </div>

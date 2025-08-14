@@ -1,7 +1,7 @@
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { Message, MessageStatus } from '../types';
-import { CURRENT_USER_ID } from '../constants';
+import { AuthContext } from '../contexts/AuthContext';
 import CheckIcon from './icons/CheckIcon';
 import DoubleCheckIcon from './icons/DoubleCheckIcon';
 
@@ -10,7 +10,8 @@ interface MessageBubbleProps {
 }
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
-  const isSentByUser = message.senderId === CURRENT_USER_ID;
+  const authContext = useContext(AuthContext);
+  const isSentByUser = message.senderId === authContext?.currentUserId;
 
   const getStatusIcon = () => {
     switch (message.status) {

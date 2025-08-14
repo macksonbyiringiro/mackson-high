@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+
+import React, { useState, useContext } from 'react';
 import { Chat, Message, MessageStatus, User } from '../types';
-import { CURRENT_USER_ID } from '../constants';
+import { AuthContext } from '../contexts/AuthContext';
 import { getGeminiResponseStream } from '../services/geminiService';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
@@ -14,14 +15,19 @@ interface ChatWindowProps {
 const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
   const [messages, setMessages] = useState<Message[]>(chat.messages);
   const [isTyping, setIsTyping] = useState(false);
-  const otherUser = chat.participants.find(p => p.id !== CURRENT_USER_ID) as User;
+  const authContext = useContext(AuthContext);
+  const currentUserId = authContext?.currentUserId;
+
+  const otherUser = chat.participants.find(p => p.id !== currentUserId) as User;
 
   const handleSendMessage = async (text: string) => {
+    if (!currentUserId) return;
+
     const newUserMessage: Message = {
       id: `msg-${Date.now()}`,
       text,
       timestamp: Date.now(),
-      senderId: CURRENT_USER_ID,
+      senderId: currentUserId,
       status: MessageStatus.SENT,
     };
 
@@ -77,8 +83,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-cover bg-center" style={{ backgroundImage: "url('https://picsum.photos/1920/1080?blur=2')" }}>
-       <div className="flex-1 flex flex-col h-full bg-light-bg/80 dark:bg-dark-bg/80 backdrop-blur-sm">
+    <div className="flex-1 flex flex-col h-full bg-repeat bg-center" style={{ backgroundImage: "url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png')" }}>
+       <div className="flex-1 flex flex-col h-full bg-light-bg/90 dark:bg-dark-bg/95">
         <ChatHeader user={otherUser} isTyping={isTyping} />
         <MessageList messages={messages} isTyping={isTyping} typingUser={otherUser} />
         <MessageInput onSendMessage={handleSendMessage} />

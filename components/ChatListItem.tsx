@@ -1,7 +1,7 @@
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { Chat } from '../types';
-import { CURRENT_USER_ID } from '../constants';
+import { AuthContext } from '../contexts/AuthContext';
 
 interface ChatListItemProps {
   chat: Chat;
@@ -10,7 +10,8 @@ interface ChatListItemProps {
 }
 
 const ChatListItem: React.FC<ChatListItemProps> = ({ chat, isActive, onSelect }) => {
-  const otherUser = chat.participants.find(p => p.id !== CURRENT_USER_ID);
+  const authContext = useContext(AuthContext);
+  const otherUser = chat.participants.find(p => p.id !== authContext?.currentUserId);
   const lastMessage = chat.messages[chat.messages.length - 1];
 
   if (!otherUser) return null;
