@@ -1,20 +1,23 @@
 
 import React, { useState, useContext, useRef, useEffect } from 'react';
-import { Message, MessageStatus } from '../types';
+import { Message, MessageStatus, User } from '../types';
 import { AuthContext } from '../contexts/AuthContext';
 import CheckIcon from './icons/CheckIcon';
 import DoubleCheckIcon from './icons/DoubleCheckIcon';
 import SmileyIcon from './icons/SmileyIcon';
 import ReactionPicker from './ReactionPicker';
+import AudioPlayer from './AudioPlayer';
 
 interface MessageBubbleProps {
   message: Message;
+  otherUser: User;
   onToggleReaction: (messageId: string, emoji: string) => void;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction }) => {
+const MessageBubble: React.FC<MessageBubbleProps> = ({ message, otherUser, onToggleReaction }) => {
   const authContext = useContext(AuthContext);
   const isSentByUser = message.senderId === authContext?.currentUserId;
+  const currentUser = authContext?.currentUser;
 
   const [isHovered, setIsHovered] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -25,7 +28,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction
     setIsPickerOpen(false);
   };
   
-  // This effect handles closing the picker when clicking outside of its button
   useEffect(() => {
     if (!isPickerOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
@@ -51,6 +53,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction
   };
 
   const hasReactions = message.reactions && Object.values(message.reactions).some(arr => arr.length > 0);
+  const senderAvatarUrl = isSentByUser ? currentUser?.avatarUrl : otherUser.avatarUrl;
 
   return (
     <div
@@ -58,7 +61,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div className={`flex items-start ${isSentByUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`flex items-end ${isSentByUser ? 'justify-end' : 'justify-start'}`}>
         <div className={`flex items-center gap-2 ${isSentByUser ? 'flex-row-reverse' : ''}`}>
           
           <div className="relative">
@@ -78,7 +81,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction
               isSentByUser
                 ? 'bg-light-message-out dark:bg-dark-message-out'
                 : 'bg-light-message-in dark:bg-dark-message-in'
-            }`}
+            } ${message.audio ? 'w-72' : ''}`}
           >
             {message.image && (
               <img
@@ -88,17 +91,25 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onToggleReaction
                 style={{maxHeight: '300px'}}
               />
             )}
-            <div className="px-1.5 pb-1">
-              {message.text && (
-                 <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
-              )}
-              <div className="flex justify-end items-center mt-1">
-                <span className="text-xs text-light-text-secondary dark:text-dark-text-secondary mr-1">
-                  {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
-                </span>
-                {isSentByUser && getStatusIcon()}
+            
+            {message.audio && senderAvatarUrl && (
+              <AudioPlayer audioData={message.audio} senderAvatarUrl={senderAvatarUrl} isSentByUser={isSentByUser} />
+            )}
+            
+            {(message.text || !message.audio) && (
+              <div className="px-1.5 pb-1">
+                {message.text && (
+                  <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
+                )}
+                <div className="flex justify-end items-center mt-1">
+                  <span className="text-xs text-light-text-secondary dark:text-dark-text-secondary mr-1">
+                    {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
+                  </span>
+                  {isSentByUser && getStatusIcon()}
+                </div>
               </div>
-            </div>
+            )}
+
             {hasReactions && (
                <div className={`absolute -bottom-3 flex flex-wrap gap-1 ${isSentByUser ? 'right-2' : 'left-2'}`}>
                 {Object.entries(message.reactions).map(([emoji, userIds]) =>

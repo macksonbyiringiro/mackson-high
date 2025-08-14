@@ -24,6 +24,11 @@ export interface Message {
     base64: string;
     mimeType: string;
   };
+  audio?: {
+    base64: string;
+    mimeType: string;
+    duration: number; // in seconds
+  };
   reactions?: { [emoji: string]: string[] };
 }
 

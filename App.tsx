@@ -7,6 +7,7 @@ import Splash from './components/Splash';
 import Settings from './components/Settings';
 import AuthFlow from './components/AuthFlow';
 import NewChat from './components/NewChat';
+import VideoCallView from './components/VideoCallView';
 import { Chat, Theme, User } from './types';
 import { SettingsContext, defaultSettings, Settings as AppSettings } from './contexts/SettingsContext';
 import { AuthContext } from './contexts/AuthContext';
@@ -19,6 +20,7 @@ function App() {
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
+  const [callState, setCallState] = useState<{ active: boolean; withUser: User | null }>({ active: false, withUser: null });
 
   useEffect(() => {
     const applyTheme = (theme: Theme) => {
@@ -89,6 +91,14 @@ function App() {
   const updateChat = (updatedChat: Chat) => {
     setChats(prevChats => prevChats.map(chat => chat.id === updatedChat.id ? updatedChat : chat));
   };
+
+  const handleStartCall = useCallback((peerUser: User) => {
+    setCallState({ active: true, withUser: peerUser });
+  }, []);
+
+  const handleEndCall = useCallback(() => {
+    setCallState({ active: false, withUser: null });
+  }, []);
   
   const settingsValue = useMemo(() => ({ settings, setSettings }), [settings]);
   const authValue = useMemo(() => ({ currentUserId, currentUser }), [currentUserId, currentUser]);
@@ -96,6 +106,19 @@ function App() {
   if (!currentUser) {
     return <AuthFlow onRegister={handleRegister} onLogin={setCurrentUserId} users={users} />;
   }
+
+  if (callState.active && callState.withUser) {
+    return (
+      <AuthContext.Provider value={authValue}>
+        <VideoCallView
+          user={callState.withUser}
+          onEndCall={handleEndCall}
+          localUser={currentUser}
+        />
+      </AuthContext.Provider>
+    );
+  }
+
 
   return (
     <SettingsContext.Provider value={settingsValue}>
@@ -111,7 +134,7 @@ function App() {
           />
           <main className="flex-1 h-full flex flex-col bg-light-bg-panel dark:bg-dark-bg">
              {activeChat ? (
-                <ChatWindow key={activeChat.id} chat={activeChat} onUpdateChat={updateChat} />
+                <ChatWindow key={activeChat.id} chat={activeChat} onUpdateChat={updateChat} onStartCall={handleStartCall} />
              ) : (
                 <Splash />
              )}

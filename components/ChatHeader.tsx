@@ -6,11 +6,12 @@ import VideoIcon from './icons/VideoIcon';
 interface ChatHeaderProps {
   user: User;
   isTyping: boolean;
+  onStartCall: (user: User) => void;
 }
 
-const ChatHeader: React.FC<ChatHeaderProps> = ({ user, isTyping }) => {
+const ChatHeader: React.FC<ChatHeaderProps> = ({ user, isTyping, onStartCall }) => {
   const handleCallClick = () => {
-    alert('Calling features are coming soon!');
+    onStartCall(user);
   };
 
   return (
@@ -23,10 +24,10 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({ user, isTyping }) => {
         </p>
       </div>
       <div className="flex items-center space-x-4 pr-4">
-        <button onClick={handleCallClick} className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover">
+        <button onClick={handleCallClick} className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Start video call">
           <VideoIcon />
         </button>
-        <button onClick={handleCallClick} className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover">
+        <button onClick={handleCallClick} className="text-light-icon dark:text-dark-icon p-2 rounded-full hover:bg-light-hover dark:hover:bg-dark-hover" aria-label="Start voice call">
           <PhoneIcon />
         </button>
       </div>

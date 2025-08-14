@@ -6,7 +6,7 @@ import MessageBubble from './MessageBubble';
 interface MessageListProps {
   messages: Message[];
   isTyping: boolean;
-  typingUser: User;
+  otherUser: User;
   onToggleReaction: (messageId: string, emoji: string) => void;
 }
 
@@ -19,7 +19,7 @@ const TypingIndicator: React.FC = () => (
 );
 
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, typingUser, onToggleReaction }) => {
+const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, otherUser, onToggleReaction }) => {
   const endOfMessagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,11 +30,11 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isTyping, typingUse
     <div className="flex-1 p-4 overflow-y-auto">
       <div className="max-w-4xl mx-auto space-y-2">
         {messages.map(message => (
-          <MessageBubble key={message.id} message={message} onToggleReaction={onToggleReaction} />
+          <MessageBubble key={message.id} message={message} onToggleReaction={onToggleReaction} otherUser={otherUser} />
         ))}
         {isTyping && (
            <div className="flex items-end">
-            <img src={typingUser.avatarUrl} alt={typingUser.name} className="w-8 h-8 rounded-full mr-2" />
+            <img src={otherUser.avatarUrl} alt={otherUser.name} className="w-8 h-8 rounded-full mr-2" />
             <div className="bg-light-message-in dark:bg-dark-message-in rounded-lg p-2 max-w-xs lg:max-w-md">
                 <TypingIndicator />
             </div>

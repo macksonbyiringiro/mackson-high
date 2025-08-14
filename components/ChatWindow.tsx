@@ -10,9 +10,10 @@ import MessageInput from './MessageInput';
 interface ChatWindowProps {
   chat: Chat;
   onUpdateChat: (updatedChat: Chat) => void;
+  onStartCall: (user: User) => void;
 }
 
-const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
+const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat, onStartCall }) => {
   const [messages, setMessages] = useState<Message[]>(chat.messages);
   const [isTyping, setIsTyping] = useState(false);
   const authContext = useContext(AuthContext);
@@ -20,8 +21,15 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
 
   const otherUser = chat.participants.find(p => p.id !== currentUserId) as User;
 
-  const handleSendMessage = async (text: string, imageFile: File | null) => {
-    if (!currentUserId || (!text && !imageFile)) return;
+  const handleSendMessage = async (messageData: {
+      text: string;
+      imageFile: File | null;
+      audio: { base64: string; mimeType: string; duration: number; } | null;
+  }) => {
+    if (!currentUserId) return;
+    const { text, imageFile, audio } = messageData;
+
+    if (!text && !imageFile && !audio) return;
 
     const imageContent = imageFile ? await new Promise<{base64: string, mimeType: string}>((resolve, reject) => {
         const reader = new FileReader();
@@ -41,57 +49,65 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
       senderId: currentUserId,
       status: MessageStatus.SENT,
       image: imageContent,
+      audio: audio || undefined,
     };
 
-    const aiResponseId = `msg-${Date.now() + 1}`;
-    const aiPlaceholderMessage: Message = {
-      id: aiResponseId,
-      text: '',
-      timestamp: Date.now(),
-      senderId: otherUser.id,
-      status: MessageStatus.DELIVERED,
-    };
+    const currentMessages = [...messages, newUserMessage];
+    setMessages(currentMessages);
 
-    setMessages(prev => [...prev, newUserMessage, aiPlaceholderMessage]);
-    setIsTyping(true);
+    // Only trigger AI response for text/image messages
+    if (text || imageFile) {
+      const aiResponseId = `msg-${Date.now() + 1}`;
+      const aiPlaceholderMessage: Message = {
+        id: aiResponseId,
+        text: '',
+        timestamp: Date.now(),
+        senderId: otherUser.id,
+        status: MessageStatus.DELIVERED,
+      };
 
-    let finalMessages: Message[] = [];
+      setMessages(prev => [...prev, aiPlaceholderMessage]);
+      setIsTyping(true);
 
-    try {
-      await getGeminiResponseStream(
-        text,
-        imageContent || null,
-        otherUser.systemInstruction,
-        (chunkText) => {
-          setMessages(prev =>
-            prev.map(m => {
-              if (m.id === newUserMessage.id && m.status === MessageStatus.SENT) {
-                return { ...m, status: MessageStatus.DELIVERED };
-              }
-              if (m.id === aiResponseId) {
-                return { ...m, text: chunkText };
-              }
-              return m;
-            })
-          );
-        }
-      );
-    } catch (error) {
-      console.error("Failed to get Gemini response:", error);
-      setMessages(prev =>
-        prev.map(m =>
-          m.id === aiResponseId ? { ...m, text: "Sorry, I'm having trouble connecting right now." } : m
-        )
-      );
-    } finally {
-      setIsTyping(false);
-      setMessages(prev => {
-        finalMessages = prev.map(m =>
-          m.id === newUserMessage.id ? { ...m, status: MessageStatus.READ } : m
+      try {
+        await getGeminiResponseStream(
+          text,
+          imageContent || null,
+          otherUser.systemInstruction,
+          (chunkText) => {
+            setMessages(prev =>
+              prev.map(m => {
+                if (m.id === newUserMessage.id && m.status === MessageStatus.SENT) {
+                  return { ...m, status: MessageStatus.DELIVERED };
+                }
+                if (m.id === aiResponseId) {
+                  return { ...m, text: chunkText };
+                }
+                return m;
+              })
+            );
+          }
         );
-        onUpdateChat({ ...chat, messages: finalMessages });
-        return finalMessages;
-      });
+      } catch (error) {
+        console.error("Failed to get Gemini response:", error);
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === aiResponseId ? { ...m, text: "Sorry, I'm having trouble connecting right now." } : m
+          )
+        );
+      } finally {
+        setIsTyping(false);
+        setMessages(prev => {
+          const finalMessages = prev.map(m =>
+            m.id === newUserMessage.id ? { ...m, status: MessageStatus.READ } : m
+          );
+          onUpdateChat({ ...chat, messages: finalMessages });
+          return finalMessages;
+        });
+      }
+    } else {
+        // For audio-only messages, just update chat state
+        onUpdateChat({ ...chat, messages: currentMessages });
     }
   };
 
@@ -136,8 +152,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chat, onUpdateChat }) => {
   return (
     <div className="flex-1 flex flex-col h-full bg-repeat bg-center" style={{ backgroundImage: "url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png')" }}>
        <div className="flex-1 flex flex-col h-full bg-light-bg/90 dark:bg-dark-bg/95">
-        <ChatHeader user={otherUser} isTyping={isTyping} />
-        <MessageList messages={messages} isTyping={isTyping} typingUser={otherUser} onToggleReaction={handleToggleReaction} />
+        <ChatHeader user={otherUser} isTyping={isTyping} onStartCall={onStartCall} />
+        <MessageList messages={messages} isTyping={isTyping} otherUser={otherUser} onToggleReaction={handleToggleReaction} />
         <MessageInput onSendMessage={handleSendMessage} />
        </div>
     </div>
